@@ -21,19 +21,20 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Méthode non autorisée' });
   }
 
-  // ----- Vérification du token admin -----
-  const token = req.query.token || req.headers['x-admin-token'];
+  // ----- Vérification du token admin (header uniquement — pas dans l'URL) -----
+  const token = req.headers['x-admin-token'];
   if (!token || token !== process.env.ADMIN_TOKEN) {
     return res.status(401).json({ error: 'Accès non autorisé' });
   }
 
   // ----- Plage de dates -----
+  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
   const aujourdhui = new Date();
   const par_defaut_du = aujourdhui.toISOString().slice(0, 10);
   const par_defaut_au = new Date(aujourdhui.getTime() + 14 * 86400000).toISOString().slice(0, 10);
 
-  const du = req.query.du || par_defaut_du;
-  const au = req.query.au || par_defaut_au;
+  const du = ISO_DATE.test(req.query.du) ? req.query.du : par_defaut_du;
+  const au = ISO_DATE.test(req.query.au) ? req.query.au : par_defaut_au;
 
   try {
     const { data, error } = await supabaseAdmin

@@ -44,12 +44,20 @@ export default async function handler(req, res) {
   // Filtre : on ne garde que les champs autorisés
   const maj = {};
   for (const [k, v] of Object.entries(champs)) {
-    if (CHAMPS_AUTORISES.has(k)) {
-      maj[k] = v;
-    }
+    if (CHAMPS_AUTORISES.has(k)) maj[k] = v;
   }
   if (Object.keys(maj).length === 0) {
     return res.status(400).json({ error: 'Aucun champ modifiable fourni' });
+  }
+  if (maj.client_email !== undefined && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(maj.client_email)) {
+    return res.status(400).json({ error: 'Email invalide' });
+  }
+  if (maj.heure_debut !== undefined || maj.heure_fin !== undefined) {
+    const hd = parseInt(maj.heure_debut ?? champs.heure_debut, 10);
+    const hf = parseInt(maj.heure_fin ?? champs.heure_fin, 10);
+    if (!isNaN(hd) && !isNaN(hf) && hf <= hd) {
+      return res.status(400).json({ error: 'Plage horaire invalide' });
+    }
   }
 
   try {

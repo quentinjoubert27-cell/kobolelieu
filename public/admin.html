@@ -801,6 +801,7 @@ function toast(msg,type='success'){ const t=$('#toast'); t.className='toast toas
 let token='';
 let currentWeek=startOfWeek(new Date());
 let allReservations=[];
+let allClientsData=[];   // historique complet — indépendant de la semaine affichée
 let modalResa=null;
 let currentMsgFilter='all';
 let editingPromoId=null;
@@ -885,7 +886,7 @@ function switchPage(id){
   $('#topbar-title').textContent=meta.title||id;
   $('#topbar-sub').textContent=meta.sub||'';
   if(id==='reservations') chargerSemaine(currentWeek, true);
-  if(id==='clients') renderClients();
+  if(id==='clients') chargerTousClients();
   if(id==='dashboard') renderDashboard();
   if(id==='affiliation') chargerAffiliation();
 }
@@ -900,7 +901,7 @@ async function chargerSemaine(weekStart, large=false){
   const du = large ? isoDate(addDays(new Date(),-7)) : isoDate(weekStart);
   const au = large ? isoDate(addDays(new Date(), 30)) : isoDate(addDays(weekStart,6));
   try {
-    const r=await fetch(`${API_BASE}/api/admin/reservations?token=${encodeURIComponent(token)}&du=${du}&au=${au}`);
+    const r=await fetch(`${API_BASE}/api/admin/reservations?du=${du}&au=${au}`,{headers:{'x-admin-token':token}});
     if(r.status===401){ toast('⛔ Token refusé par le serveur — configurez ADMIN_TOKEN dans Vercel','error'); appliquerDonnees({reservations:[],stats:{total:0,confirmees:0,en_attente:0,annulees:0,ca_total:0}}); return }
     if(!r.ok){ toast('Erreur API '+r.status,'error'); appliquerDonnees({reservations:[],stats:{total:0,confirmees:0,en_attente:0,annulees:0,ca_total:0}}); return }
     appliquerDonnees(await r.json());
@@ -947,7 +948,7 @@ function renderDashboard(){
   $('#kpi-occ-delta').className='kpi__delta kpi__delta--neutral';
   const clients=[...new Set(allReservations.map(r=>r.client_email))];
   $('#kpi-clients').textContent=clients.length;
-  $('#kpi-clients-delta').textContent='clients cette semaine';
+  $('#kpi-clients-delta').textContent='clients sur la période';
   $('#kpi-clients-delta').className='kpi__delta kpi__delta--neutral';
 
   // Salles
@@ -1191,9 +1192,25 @@ $('#modal-renvoyer-email').addEventListener('click',async()=>{
 /* ═══════════════════════════════════════════════════════
    CLIENTS
 ═══════════════════════════════════════════════════════ */
+
+// Charge TOUT l'historique (depuis 2020) pour la vue clients — indépendant
+// de la semaine de planning actuellement sélectionnée.
+async function chargerTousClients(){
+  try {
+    $('#clients-count').textContent='Chargement…';
+    const r = await fetch(`${API_BASE}/api/admin/reservations?du=2020-01-01&au=2035-12-31`,{headers:{'x-admin-token':token}});
+    if(!r.ok){ toast('Erreur chargement clients '+r.status,'error'); return; }
+    const data = await r.json();
+    allClientsData = data.reservations || [];
+    renderClients($('#client-search').value.toLowerCase());
+  } catch(err) {
+    toast('API injoignable','error');
+  }
+}
+
 function getClients(){
   const map={};
-  allReservations.forEach(r=>{
+  allClientsData.forEach(r=>{
     const key=r.client_email;
     if(!map[key]){ map[key]={id:key,nom:r.client_nom,email:r.client_email,tel:r.client_tel||'',entreprise:r.client_entreprise||'',resas:[],ca:0,derniere:r.date_resa} }
     map[key].resas.push(r);
@@ -1513,7 +1530,7 @@ async function chargerAffiliation(){
         <td>
           <div style="display:flex;gap:5px;flex-wrap:wrap">
             <button onclick="affCopierLien('${escapeHtml(a.lien_parrainage)}')" style="padding:4px 9px;background:var(--blue-lt);color:var(--blue);border:1px solid var(--blue);border-radius:6px;font-size:11px;font-weight:700;cursor:pointer">Lien</button>
-            ${!a.stripe_onboarded ? `<button onclick="affOnboarding('${a.code}')" style="padding:4px 9px;background:var(--amber-lt);color:var(--amber);border:1px solid #fbbf24;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer">Stripe</button>` : ''}
+            ${!a.stripe_onboarded ? `<button onclick="affOnboarding('${a.code}',this)" style="padding:4px 9px;background:var(--amber-lt);color:var(--amber);border:1px solid #fbbf24;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer">Stripe ↗</button>` : ''}
             ${a.statut === 'actif'
               ? `<button onclick="affToggleStatut('${a.code}','suspendu')" style="padding:4px 9px;background:var(--red-lt);color:var(--red);border:1px solid #fca5a5;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer">Suspendre</button>`
               : `<button onclick="affToggleStatut('${a.code}','actif')" style="padding:4px 9px;background:var(--green-lt);color:var(--green);border:1px solid #86efac;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer">Réactiver</button>`}
@@ -1586,14 +1603,30 @@ async function affCreer(){
   btn.disabled = false; btn.textContent = "Créer l'affilié";
 }
 
-async function affOnboarding(code){
-  const r = await fetch('/api/affilies?action=onboarding', {
-    method:'POST', headers:{'Content-Type':'application/json','x-admin-token':token},
-    body: JSON.stringify({ code }),
-  });
-  const data = await r.json();
-  if(r.ok && data.onboardingUrl) prompt(`Lien Stripe pour ${code} (valable ~5 min) :`, data.onboardingUrl);
-  else toast(data.error||'Erreur','error');
+async function affOnboarding(code, btn){
+  try {
+    if(btn){ btn.disabled=true; btn.textContent='Génération…'; }
+    const r = await fetch('/api/affilies?action=onboarding', {
+      method:'POST', headers:{'Content-Type':'application/json','x-admin-token':token},
+      body: JSON.stringify({ code }),
+    });
+    const data = await r.json();
+    if(btn){ btn.disabled=false; btn.textContent='Stripe ↗'; }
+    if(!r.ok){
+      // Afficher l'erreur complète (souvent "Stripe Connect non activé" etc.)
+      alert(`❌ Erreur Stripe pour ${code} :\n\n${data.error||'Erreur inconnue'}\n\nVérifiez que Stripe Connect est activé dans votre Dashboard Stripe.`);
+      return;
+    }
+    if(data.onboardingUrl){
+      // Copier dans le presse-papier automatiquement
+      try { await navigator.clipboard.writeText(data.onboardingUrl); } catch(_){}
+      // Afficher le lien dans une box copiable
+      const msg = `✅ Lien Stripe Connect pour ${code} copié dans le presse-papier !\n\n${data.onboardingUrl}\n\n⏱ Ce lien est valable ~5 minutes.\nEnvoyez-le à l'affilié pour qu'il connecte son IBAN.`;
+      alert(msg);
+    }
+  } catch(err) {
+    toast('API injoignable : ' + err.message, 'error');
+  }
 }
 
 async function affToggleStatut(code, statut){

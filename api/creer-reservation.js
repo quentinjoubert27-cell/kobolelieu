@@ -225,9 +225,6 @@ export default async function handler(req, res) {
     // (Tu pourras retirer le "detail" plus tard, une fois tout stable.)
     return res.status(500).json({
       error: 'Une erreur est survenue lors de la création de la réservation',
-      detail: err?.message || String(err),
-      code: err?.code || null,
-      stack: process.env.VERCEL_ENV === 'production' ? undefined : err?.stack,
     });
   }
 }

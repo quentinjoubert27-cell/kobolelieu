@@ -138,7 +138,9 @@ async function liste(req, res) {
 // ── STATS ────────────────────────────────────────────────────────────────────
 async function stats(req, res) {
   if (req.method !== 'GET') return res.status(405).end();
-  const { token } = req.query;
+  // Accepte le token en header (Authorization: Bearer ...) ou en query pour compat liens existants
+  const authHeader = req.headers['authorization'];
+  const token = (authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null) || req.query.token;
   if (!token) return res.status(400).json({ error: 'Token requis' });
 
   const { data: affilie, error } = await supabaseAdmin.from('affilies')
