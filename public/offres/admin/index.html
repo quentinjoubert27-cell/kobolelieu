@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin — Kobo Propositions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{
+  --blue:#01357b;--blue-deep:#021f4a;
+  --cream:#faf3e3;--cream-2:#f5ebd1;
+  --sun:#f4c542;--tomato:#e6543c;--ink:#1a1612;
+  --r:12px;--r-pill:999px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:15px}
+body{font-family:'Familjen Grotesk',sans-serif;background:var(--cream);color:var(--ink);min-height:100vh}
+
+/* GATE */
+#gate{position:fixed;inset:0;background:var(--cream);display:flex;align-items:center;justify-content:center;z-index:100}
+.gate-box{text-align:center;width:320px}
+.gate-logo{height:48px;margin-bottom:24px}
+.gate-box h1{font-family:'Caprasimo',serif;font-size:28px;margin-bottom:24px}
+.gate-box input{width:100%;padding:12px 16px;border:2px solid var(--ink);border-radius:var(--r-pill);font:16px 'Familjen Grotesk',sans-serif;background:var(--cream-2);outline:none;margin-bottom:12px}
+.gate-box input:focus{border-color:var(--blue)}
+.gate-box button{width:100%;padding:12px;background:var(--blue);color:var(--cream);border:2px solid var(--ink);border-radius:var(--r-pill);font:700 15px 'Familjen Grotesk',sans-serif;cursor:pointer;box-shadow:3px 3px 0 var(--ink);transition:transform .15s,box-shadow .15s}
+.gate-box button:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.err{color:var(--tomato);font-size:13px;margin-top:8px}
+
+/* NAV */
+.nav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;padding:12px 28px;background:var(--cream);border-bottom:3px solid var(--ink)}
+.nav-logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.nav-logo img{height:32px}
+.nav-logo .dot{width:9px;height:9px;background:var(--tomato);border-radius:50%;animation:bounce 2s ease-in-out infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.nav-title{font-weight:600;color:var(--ink);opacity:.5;font-size:13px;letter-spacing:.05em}
+.nav-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+/* BUTTONS */
+.btn-primary{background:var(--blue);color:var(--cream);border:2px solid var(--ink);border-radius:var(--r-pill);padding:9px 20px;font:700 13px 'Familjen Grotesk',sans-serif;cursor:pointer;box-shadow:3px 3px 0 var(--ink);transition:transform .15s,box-shadow .15s;white-space:nowrap}
+.btn-primary:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn-ghost{background:transparent;color:var(--ink);border:2px solid rgba(26,22,18,.25);border-radius:var(--r-pill);padding:9px 16px;font:600 13px 'Familjen Grotesk',sans-serif;cursor:pointer;transition:border-color .15s}
+.btn-ghost:hover{border-color:var(--ink)}
+.btn-danger{background:transparent;color:var(--tomato);border:2px solid var(--tomato);border-radius:var(--r-pill);padding:7px 14px;font:600 12px 'Familjen Grotesk',sans-serif;cursor:pointer}
+.btn-sm{padding:6px 12px;font-size:12px}
+
+/* VIEWS */
+.view{padding:32px 28px}
+.container{max-width:900px;margin:0 auto}
+.view-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+.view-header h2{font-family:'Caprasimo',serif;font-size:28px}
+
+/* LIST */
+.proposals-table{width:100%;border-collapse:collapse}
+.proposals-table th{text-align:left;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgba(26,22,18,.5);padding:0 12px 10px;border-bottom:2px solid var(--ink)}
+.proposals-table td{padding:14px 12px;border-bottom:1px solid rgba(26,22,18,.1);vertical-align:middle}
+.proposals-table tr:hover td{background:var(--cream-2)}
+.client-name{font-weight:600}
+.slug-text{font-size:12px;color:rgba(26,22,18,.5);font-family:monospace}
+.badge{display:inline-block;padding:3px 8px;border-radius:var(--r-pill);font-size:11px;font-weight:700;border:1.5px solid var(--ink)}
+.badge-on{background:var(--sun)}
+.badge-off{background:transparent;opacity:.4}
+.td-actions{display:flex;gap:6px;align-items:center}
+.empty-state{text-align:center;padding:64px 20px;color:rgba(26,22,18,.4)}
+.empty-state .ico{font-size:48px;margin-bottom:16px}
+
+/* FORM */
+.form-header{display:flex;align-items:center;gap:16px;margin-bottom:32px}
+.form-header h2{font-family:'Caprasimo',serif;font-size:28px}
+.btn-back{background:transparent;border:none;cursor:pointer;font:600 14px 'Familjen Grotesk',sans-serif;color:var(--blue);padding:0;text-decoration:underline}
+
+.section{background:var(--cream-2);border:2px solid var(--ink);border-radius:var(--r);padding:24px;margin-bottom:20px}
+.section-title{font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:rgba(26,22,18,.5);margin-bottom:20px}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.field input[type=text],.field input[type=url],.field textarea,.field select{width:100%;padding:10px 14px;border:2px solid rgba(26,22,18,.2);border-radius:var(--r);font:14px 'Familjen Grotesk',sans-serif;background:var(--cream);outline:none;transition:border-color .15s}
+.field input[type=text]:focus,.field input[type=url]:focus,.field textarea:focus{border-color:var(--blue)}
+.field textarea{resize:vertical;min-height:80px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.field-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.toggle-row{display:flex;align-items:center;gap:12px;padding:10px 0}
+.toggle-row label{font-size:14px;font-weight:500;cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue);cursor:pointer}
+
+/* DYNAMIC ITEMS */
+.items-list{display:flex;flex-direction:column;gap:12px;margin-bottom:12px}
+.item-card{background:var(--cream);border:1.5px solid rgba(26,22,18,.2);border-radius:var(--r);padding:16px;position:relative}
+.item-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.item-card-num{font-size:11px;font-weight:700;color:rgba(26,22,18,.4);letter-spacing:.1em;text-transform:uppercase}
+.btn-remove{background:transparent;border:none;cursor:pointer;color:rgba(26,22,18,.35);font-size:18px;line-height:1;padding:0;transition:color .15s}
+.btn-remove:hover{color:var(--tomato)}
+.colors-row{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.colors-row input[type=color]{width:36px;height:36px;border:2px solid var(--ink);border-radius:50%;padding:2px;cursor:pointer;background:none}
+
+.form-actions{display:flex;gap:12px;padding:24px 0 32px;border-top:2px solid rgba(26,22,18,.1);margin-top:8px}
+
+/* PDF */
+.pdf-zone{border:2px dashed rgba(26,22,18,.2);border-radius:var(--r);padding:24px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.pdf-zone:hover,.pdf-zone.drag{border-color:var(--blue);background:rgba(1,53,123,.04)}
+.pdf-zone input{display:none}
+.pdf-current{margin-top:12px;padding:10px 14px;background:var(--cream);border:1.5px solid rgba(26,22,18,.15);border-radius:8px;display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.pdf-current a{color:var(--blue);text-decoration:none;font-weight:600}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:var(--r-pill);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);font:600 14px 'Familjen Grotesk',sans-serif;z-index:200;transform:translateY(80px);opacity:0;transition:transform .3s,opacity .3s}
+.toast.show{transform:translateY(0);opacity:1}
+.toast-ok{background:var(--sun);color:var(--ink)}
+.toast-err{background:var(--tomato);color:#fff}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- GATE -->
+<div id="gate">
+  <div class="gate-box">
+    <img src="/kobobleu.png" alt="Kōbō" class="gate-logo">
+    <h1>Admin</h1>
+    <input type="password" id="pwd" placeholder="Mot de passe" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    <button onclick="login()">Accéder →</button>
+    <p id="pwd-err" class="err" hidden>Mot de passe incorrect</p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" hidden>
+  <nav class="nav">
+    <a href="/" class="nav-logo">
+      <img src="/kobobleu.png" alt="Kōbō">
+      <span class="dot"></span>
+    </a>
+    <span class="nav-title">Propositions client</span>
+    <div class="nav-actions">
+      <button class="btn-primary" onclick="newProposal()">+ Nouvelle proposition</button>
+      <button class="btn-ghost btn-sm" onclick="logout()">Déconnexion</button>
+    </div>
+  </nav>
+
+  <!-- VIEW: LIST -->
+  <div id="view-list" class="view">
+    <div class="container">
+      <div id="proposals-container"><p style="opacity:.4">Chargement…</p></div>
+    </div>
+  </div>
+
+  <!-- VIEW: FORM -->
+  <div id="view-form" class="view" hidden>
+    <div class="container">
+      <div class="form-header">
+        <button class="btn-back" onclick="backToList()">← Retour</button>
+        <h2 id="form-title">Nouvelle proposition</h2>
+      </div>
+      <form id="proposal-form" onsubmit="saveProposal(event)">
+
+        <!-- IDENTITÉ -->
+        <div class="section">
+          <p class="section-title">Identité</p>
+          <div class="field-row">
+            <div class="field">
+              <label>Nom du client</label>
+              <input type="text" id="f-client" placeholder="ex: Héloïse" required oninput="autoSlug()">
+            </div>
+            <div class="field">
+              <label>Slug URL <span style="opacity:.4;font-weight:400">(auto)</span></label>
+              <input type="text" id="f-slug" placeholder="heloise" required>
+            </div>
+          </div>
+          <div class="field">
+            <label>Accroche (kicker)</label>
+            <input type="text" id="f-kicker" value="Proposition d'aménagement · phase esquisse">
+          </div>
+          <div class="toggle-row">
+            <input type="checkbox" id="f-published" checked>
+            <label for="f-published">Proposition publiée (visible via le lien)</label>
+          </div>
+        </div>
+
+        <!-- TITRE -->
+        <div class="section">
+          <p class="section-title">Accroche</p>
+          <div class="field">
+            <label>Titre — partie forte <span style="opacity:.4;font-weight:400">(Caprasimo gras)</span></label>
+            <input type="text" id="f-title" placeholder="ex: Hélo, un jardin d'hiver" required>
+          </div>
+          <div class="field">
+            <label>Titre — partie en italique <span style="opacity:.4;font-weight:400">(optionnel)</span></label>
+            <input type="text" id="f-title-em" placeholder="ex: glissé sous la halle">
+          </div>
+          <div class="field">
+            <label>Lede (introduction)</label>
+            <textarea id="f-lede" placeholder="Description du projet en 2-3 phrases…" rows="3"></textarea>
+          </div>
+        </div>
+
+        <!-- PARTIS PRIS -->
+        <div class="section">
+          <p class="section-title">Partis pris <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:12px">(les grandes idées du projet)</span></p>
+          <div id="cards-list" class="items-list"></div>
+          <button type="button" class="btn-ghost btn-sm" onclick="addCard()">+ Ajouter un parti pris</button>
+        </div>
+
+        <!-- PALETTE -->
+        <div class="section">
+          <p class="section-title">Palette de couleurs</p>
+          <div id="palette-list" class="items-list"></div>
+          <button type="button" class="btn-ghost btn-sm" onclick="addPalette()">+ Ajouter une couleur</button>
+        </div>
+
+        <!-- MISSION -->
+        <div class="section">
+          <p class="section-title">Mission proposée</p>
+          <div id="mission-list" class="items-list"></div>
+          <button type="button" class="btn-ghost btn-sm" onclick="addMission()">+ Ajouter un item</button>
+        </div>
+
+        <!-- HYPOTHÈSES -->
+        <div class="section">
+          <p class="section-title">Hypothèses du rendu</p>
+          <div id="hyp-list" class="items-list"></div>
+          <button type="button" class="btn-ghost btn-sm" onclick="addHyp()">+ Ajouter une hypothèse</button>
+        </div>
+
+        <!-- PDF -->
+        <div class="section">
+          <p class="section-title">Document PDF</p>
+          <div class="pdf-zone" id="pdf-zone" onclick="document.getElementById('pdf-input').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleDrop(event)">
+            <input type="file" id="pdf-input" accept=".pdf" onchange="uploadPdf(this.files[0])">
+            <p>📎 Glisser le PDF ici ou cliquer pour choisir</p>
+            <p style="font-size:12px;opacity:.5;margin-top:6px">Fichier .pdf uniquement</p>
+          </div>
+          <div id="pdf-current" hidden class="pdf-current">
+            <a id="pdf-link" href="#" target="_blank">Voir le PDF</a>
+            <button type="button" class="btn-danger btn-sm" onclick="removePdf()">Supprimer</button>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary" id="save-btn">Sauvegarder</button>
+          <button type="button" class="btn-ghost" onclick="backToList()">Annuler</button>
+          <button type="button" class="btn-danger" id="delete-btn" hidden onclick="deleteProposal()">Supprimer la proposition</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://dvbzapmcjmifthjausqd.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_-AV_JzQ5H0n1dRFRZquNtg_G2OYvYLd';
+const ADMIN_PWD   = 'kobo-offres';
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ── STATE ──────────────────────────────────────────────────────────
+let cardsData   = [];
+let paletteData = [];
+let missionData = [];
+let hypData     = [];
+let currentId   = null; // null = new
+let currentPdfUrl = '';
+let uploadingPdf  = false;
+
+// ── AUTH ──────────────────────────────────────────────────────────
+function login() {
+  const val = document.getElementById('pwd').value;
+  if (val === ADMIN_PWD) {
+    localStorage.setItem('kobo-admin', '1');
+    document.getElementById('gate').style.display = 'none';
+    document.getElementById('app').hidden = false;
+    loadList();
+  } else {
+    document.getElementById('pwd-err').hidden = false;
+  }
+}
+function logout() {
+  localStorage.removeItem('kobo-admin');
+  location.reload();
+}
+if (localStorage.getItem('kobo-admin') === '1') {
+  document.getElementById('gate').style.display = 'none';
+  document.getElementById('app').hidden = false;
+  loadList();
+}
+
+// ── VIEWS ─────────────────────────────────────────────────────────
+function showView(name) {
+  document.getElementById('view-list').hidden = name !== 'list';
+  document.getElementById('view-form').hidden = name !== 'form';
+}
+function backToList() { showView('list'); loadList(); }
+
+// ── LIST ──────────────────────────────────────────────────────────
+async function loadList() {
+  showView('list');
+  const { data, error } = await db.from('proposals')
+    .select('id,slug,client,published,created_at')
+    .order('created_at', { ascending: false });
+
+  const el = document.getElementById('proposals-container');
+  if (error) { el.innerHTML = `<p class="err">${error.message}</p>`; return; }
+  if (!data.length) {
+    el.innerHTML = `<div class="empty-state"><div class="ico">📋</div><p>Aucune proposition pour l'instant.</p><br><button class="btn-primary" onclick="newProposal()">+ Créer la première</button></div>`;
+    return;
+  }
+
+  el.innerHTML = `
+    <table class="proposals-table">
+      <thead><tr>
+        <th>Client</th><th>Slug</th><th>Statut</th><th>Créée le</th><th>Actions</th>
+      </tr></thead>
+      <tbody>
+        ${data.map(p => `
+          <tr>
+            <td class="client-name">${esc(p.client)}</td>
+            <td class="slug-text">${esc(p.slug)}</td>
+            <td><span class="badge ${p.published ? 'badge-on' : 'badge-off'}">${p.published ? 'Publiée' : 'Brouillon'}</span></td>
+            <td style="font-size:13px">${new Date(p.created_at).toLocaleDateString('fr')}</td>
+            <td class="td-actions">
+              <a href="/offres/p/?slug=${esc(p.slug)}" target="_blank" class="btn-ghost btn-sm" style="text-decoration:none">Voir</a>
+              <button class="btn-ghost btn-sm" onclick="copyLink('${esc(p.slug)}')">Copier lien</button>
+              <button class="btn-ghost btn-sm" onclick="loadEdit('${p.id}')">Modifier</button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>`;
+}
+
+function copyLink(slug) {
+  const url = `${location.origin}/offres/p/?slug=${slug}`;
+  navigator.clipboard.writeText(url);
+  toast('Lien copié !', 'ok');
+}
+
+// ── FORM: NEW ─────────────────────────────────────────────────────
+function newProposal() {
+  currentId = null; currentPdfUrl = '';
+  cardsData = []; paletteData = []; missionData = []; hypData = [];
+  document.getElementById('form-title').textContent = 'Nouvelle proposition';
+  document.getElementById('delete-btn').hidden = true;
+  document.getElementById('proposal-form').reset();
+  document.getElementById('f-kicker').value = "Proposition d'aménagement · phase esquisse";
+  document.getElementById('f-published').checked = true;
+  document.getElementById('pdf-current').hidden = true;
+  renderCards(); renderPalette(); renderMission(); renderHyp();
+  showView('form');
+}
+
+// ── FORM: EDIT ────────────────────────────────────────────────────
+async function loadEdit(id) {
+  const { data: p, error } = await db.from('proposals').select('*').eq('id', id).single();
+  if (error) { toast(error.message, 'err'); return; }
+  currentId     = p.id;
+  currentPdfUrl = p.pdf_url || '';
+  cardsData   = Array.isArray(p.cards)   ? p.cards   : [];
+  paletteData = Array.isArray(p.palette) ? p.palette : [];
+  missionData = Array.isArray(p.mission) ? p.mission : [];
+  hypData     = Array.isArray(p.hypotheses) ? p.hypotheses : [];
+
+  document.getElementById('form-title').textContent = `Modifier — ${p.client}`;
+  document.getElementById('delete-btn').hidden = false;
+  document.getElementById('f-client').value     = p.client || '';
+  document.getElementById('f-slug').value       = p.slug || '';
+  document.getElementById('f-kicker').value     = p.kicker || '';
+  document.getElementById('f-title').value      = p.title || '';
+  document.getElementById('f-title-em').value   = p.title_em || '';
+  document.getElementById('f-lede').value       = p.lede || '';
+  document.getElementById('f-published').checked= !!p.published;
+
+  const pdfEl = document.getElementById('pdf-current');
+  if (currentPdfUrl) {
+    pdfEl.hidden = false;
+    document.getElementById('pdf-link').href = currentPdfUrl;
+    document.getElementById('pdf-link').textContent = 'Voir le PDF';
+  } else { pdfEl.hidden = true; }
+
+  renderCards(); renderPalette(); renderMission(); renderHyp();
+  showView('form');
+}
+
+// ── CARDS ─────────────────────────────────────────────────────────
+function addCard(c) {
+  cardsData.push(c || { colors:['#1d6b57','#eab5a4','#c46a50'], title:'', description:'' });
+  renderCards();
+}
+function removeCard(i) { cardsData.splice(i,1); renderCards(); }
+function renderCards() {
+  document.getElementById('cards-list').innerHTML = cardsData.map((c,i) => `
+    <div class="item-card">
+      <div class="item-card-header">
+        <span class="item-card-num">Parti pris ${i+1}</span>
+        <button type="button" class="btn-remove" onclick="removeCard(${i})">✕</button>
+      </div>
+      <div class="colors-row">
+        <input type="color" value="${c.colors[0]||'#000'}" title="Couleur 1" onchange="cardsData[${i}].colors[0]=this.value">
+        <input type="color" value="${c.colors[1]||'#000'}" title="Couleur 2" onchange="cardsData[${i}].colors[1]=this.value">
+        <input type="color" value="${c.colors[2]||'#000'}" title="Couleur 3" onchange="cardsData[${i}].colors[2]=this.value">
+        <span style="font-size:12px;opacity:.4;margin-left:4px">Swatchs de couleur</span>
+      </div>
+      <div class="field">
+        <input type="text" placeholder="Titre du parti pris" value="${esc(c.title)}" oninput="cardsData[${i}].title=this.value">
+      </div>
+      <div class="field">
+        <textarea rows="2" placeholder="Description…" oninput="cardsData[${i}].description=this.value">${esc(c.description)}</textarea>
+      </div>
+    </div>`).join('');
+}
+
+// ── PALETTE ───────────────────────────────────────────────────────
+function addPalette(c) {
+  paletteData.push(c || { color:'#1d6b57', name:'', label:'' });
+  renderPalette();
+}
+function removePalette(i) { paletteData.splice(i,1); renderPalette(); }
+function renderPalette() {
+  document.getElementById('palette-list').innerHTML = paletteData.map((c,i) => `
+    <div class="item-card">
+      <div class="item-card-header">
+        <span class="item-card-num">Couleur ${i+1}</span>
+        <button type="button" class="btn-remove" onclick="removePalette(${i})">✕</button>
+      </div>
+      <div class="field-row-3">
+        <div class="field" style="display:flex;align-items:center;gap:10px">
+          <input type="color" value="${c.color||'#000'}" style="width:48px;height:48px;border-radius:8px;border:2px solid var(--ink);cursor:pointer;padding:2px" onchange="paletteData[${i}].color=this.value">
+          <input type="text" value="${esc(c.color)}" placeholder="#hex" oninput="paletteData[${i}].color=this.value" style="font-family:monospace">
+        </div>
+        <div class="field"><input type="text" placeholder="Nom ex: Émeraude" value="${esc(c.name)}" oninput="paletteData[${i}].name=this.value"></div>
+        <div class="field"><input type="text" placeholder="Label ex: Zellige comptoir" value="${esc(c.label||c.description||'')}" oninput="paletteData[${i}].label=this.value"></div>
+      </div>
+    </div>`).join('');
+}
+
+// ── MISSION ───────────────────────────────────────────────────────
+const TAGS = ['Conception','Réglementaire','AMO','Suivi chantier','Autre'];
+function addMission(m) {
+  missionData.push(m || { tag:'Conception', title:'', description:'' });
+  renderMission();
+}
+function removeMission(i) { missionData.splice(i,1); renderMission(); }
+function renderMission() {
+  document.getElementById('mission-list').innerHTML = missionData.map((m,i) => `
+    <div class="item-card">
+      <div class="item-card-header">
+        <span class="item-card-num">Item ${i+1}</span>
+        <button type="button" class="btn-remove" onclick="removeMission(${i})">✕</button>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Tag</label>
+          <select onchange="missionData[${i}].tag=this.value" style="width:100%;padding:10px 14px;border:2px solid rgba(26,22,18,.2);border-radius:var(--r);font:14px 'Familjen Grotesk',sans-serif;background:var(--cream);outline:none">
+            ${TAGS.map(t=>`<option value="${t}" ${m.tag===t?'selected':''}>${t}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>Titre</label><input type="text" value="${esc(m.title)}" placeholder="ex: Architecture intérieure" oninput="missionData[${i}].title=this.value"></div>
+      </div>
+      <div class="field"><label>Description</label><textarea rows="2" oninput="missionData[${i}].description=this.value">${esc(m.description)}</textarea></div>
+    </div>`).join('');
+}
+
+// ── HYPOTHÈSES ────────────────────────────────────────────────────
+function addHyp(h) { hypData.push(h || ''); renderHyp(); }
+function removeHyp(i) { hypData.splice(i,1); renderHyp(); }
+function renderHyp() {
+  document.getElementById('hyp-list').innerHTML = hypData.map((h,i) => `
+    <div class="item-card" style="display:flex;align-items:center;gap:10px">
+      <input type="text" value="${esc(h)}" placeholder="ex: Sols béton existants conservés" oninput="hypData[${i}]=this.value" style="flex:1;padding:10px 14px;border:2px solid rgba(26,22,18,.2);border-radius:var(--r);font:14px 'Familjen Grotesk',sans-serif;background:var(--cream);outline:none">
+      <button type="button" class="btn-remove" onclick="removeHyp(${i})">✕</button>
+    </div>`).join('');
+}
+
+// ── PDF UPLOAD ────────────────────────────────────────────────────
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('pdf-zone').classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type === 'application/pdf') uploadPdf(f);
+}
+
+async function uploadPdf(file) {
+  if (!file) return;
+  uploadingPdf = true;
+  toast('<span class="spinner"></span>Upload en cours…', 'ok', 60000);
+  const slug = document.getElementById('f-slug').value || 'doc';
+  const name = `${slug}-${Date.now()}.pdf`;
+  const { error } = await db.storage.from('proposal-pdfs').upload(name, file, { upsert: true, contentType: 'application/pdf' });
+  if (error) { toast(error.message, 'err'); uploadingPdf = false; return; }
+  const { data } = db.storage.from('proposal-pdfs').getPublicUrl(name);
+  currentPdfUrl = data.publicUrl;
+  document.getElementById('pdf-current').hidden = false;
+  document.getElementById('pdf-link').href = currentPdfUrl;
+  document.getElementById('pdf-link').textContent = file.name;
+  uploadingPdf = false;
+  toast('PDF uploadé ✓', 'ok');
+}
+
+function removePdf() {
+  currentPdfUrl = '';
+  document.getElementById('pdf-current').hidden = true;
+}
+
+// ── SAVE ──────────────────────────────────────────────────────────
+async function saveProposal(e) {
+  e.preventDefault();
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Sauvegarde…';
+
+  const payload = {
+    slug:        document.getElementById('f-slug').value.trim(),
+    client:      document.getElementById('f-client').value.trim(),
+    kicker:      document.getElementById('f-kicker').value.trim(),
+    title:       document.getElementById('f-title').value.trim(),
+    title_em:    document.getElementById('f-title-em').value.trim(),
+    lede:        document.getElementById('f-lede').value.trim(),
+    cards:       cardsData,
+    palette:     paletteData,
+    mission:     missionData,
+    hypotheses:  hypData,
+    pdf_url:     currentPdfUrl || null,
+    published:   document.getElementById('f-published').checked,
+    updated_at:  new Date().toISOString()
+  };
+
+  let error;
+  if (currentId) {
+    ({ error } = await db.from('proposals').update(payload).eq('id', currentId));
+  } else {
+    ({ error } = await db.from('proposals').insert(payload));
+  }
+
+  btn.disabled = false; btn.innerHTML = 'Sauvegarder';
+  if (error) { toast(error.message, 'err'); return; }
+  toast(currentId ? 'Proposition mise à jour ✓' : 'Proposition créée ✓', 'ok');
+  setTimeout(backToList, 800);
+}
+
+// ── DELETE ────────────────────────────────────────────────────────
+async function deleteProposal() {
+  if (!confirm('Supprimer définitivement cette proposition ?')) return;
+  const { error } = await db.from('proposals').delete().eq('id', currentId);
+  if (error) { toast(error.message, 'err'); return; }
+  toast('Proposition supprimée', 'ok');
+  setTimeout(backToList, 800);
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────
+function autoSlug() {
+  if (currentId) return; // don't override slug when editing
+  const client = document.getElementById('f-client').value;
+  document.getElementById('f-slug').value = toSlug(client);
+}
+function toSlug(s) {
+  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+}
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+let toastTimer;
+function toast(msg, type, duration = 3000) {
+  const el = document.getElementById('toast');
+  el.innerHTML = msg;
+  el.className = `toast toast-${type} show`;
+  clearTimeout(toastTimer);
+  if (duration < 60000) toastTimer = setTimeout(() => el.classList.remove('show'), duration);
+}
+</script>
+</body>
+</html>

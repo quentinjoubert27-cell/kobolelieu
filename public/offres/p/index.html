@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proposition — Kōbō</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Familjen+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{
+  --blue:#01357b;--blue-deep:#021f4a;--blue-paper:#eef2fa;
+  --cream:#faf3e3;--cream-2:#f5ebd1;
+  --sun:#f4c542;--tomato:#e6543c;--ink:#1a1612;
+  --bg:var(--cream);--panel:var(--cream-2);
+  --text:var(--ink);--text2:rgba(26,22,18,.6);--text3:rgba(26,22,18,.38);
+  --border:rgba(26,22,18,.12);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Familjen Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+h1{font-family:'Caprasimo',serif;font-weight:400;font-size:clamp(28px,5vw,56px);line-height:1.04;text-wrap:balance;letter-spacing:-.01em}
+h1 em{font-family:'Instrument Serif',serif;font-weight:400;font-style:italic;color:var(--text2)}
+h2{font-family:'Caprasimo',serif;font-weight:400;font-size:clamp(20px,2.6vw,32px);line-height:1.1;letter-spacing:-.01em}
+h3{font-family:'Familjen Grotesk',sans-serif;font-weight:600;font-size:15px;line-height:1.3;margin-bottom:8px}
+.band{padding:clamp(40px,5vw,72px) max(5vw,24px)}
+.wrap{max-width:1100px;margin:0 auto}
+
+/* NAV */
+nav{position:sticky;top:0;z-index:900;display:flex;align-items:center;justify-content:space-between;padding:12px 28px;background:var(--cream);border-bottom:3px solid var(--ink)}
+.nav-logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.nav-logo img{height:36px;width:auto}
+.nav-dot{width:11px;height:11px;background:var(--tomato);border-radius:50%;animation:bounce 2s ease-in-out infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.nav-cta{font:700 14px/1 'Familjen Grotesk',sans-serif;text-decoration:none;color:var(--cream);background:var(--blue);padding:11px 22px;border-radius:999px;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);transition:transform .2s,box-shadow .2s;display:inline-flex;align-items:center;gap:8px}
+.nav-cta:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--ink);background:var(--blue-deep)}
+
+/* HEADER */
+header.band{border-bottom:3px solid var(--ink)}
+.kicker{font-size:10px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--text3);margin-bottom:16px;display:block}
+.lede{max-width:62ch;color:var(--text2);margin-top:16px;font-size:17px;line-height:1.7;font-family:'Instrument Serif',serif;font-style:italic}
+
+/* PDF BANNER */
+.pdf-banner{background:var(--blue);color:var(--cream);border-top:3px solid var(--ink);border-bottom:3px solid var(--ink);padding:16px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.pdf-banner p{font-size:14px;opacity:.8}
+.pdf-btn{background:var(--sun);color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:10px 22px;font:700 13px 'Familjen Grotesk',sans-serif;text-decoration:none;box-shadow:3px 3px 0 var(--ink);transition:transform .15s,box-shadow .15s;white-space:nowrap;flex-shrink:0}
+.pdf-btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+
+/* CARDS */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.card{background:var(--panel);border-radius:12px;padding:24px;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);transition:box-shadow .18s,transform .18s}
+.card:hover{box-shadow:5px 5px 0 var(--ink);transform:translate(-1px,-1px)}
+.card p{margin:0;color:var(--text2);font-size:15px;line-height:1.65}
+.sw{display:flex;gap:6px;margin-bottom:12px}
+.sw span{width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(26,22,18,.2);display:inline-block}
+
+/* PALETTE */
+.palette{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));border-radius:12px;overflow:hidden;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.palette-swatch{min-height:128px;padding:16px;display:flex;flex-direction:column;justify-content:flex-end;font-size:13px;line-height:1.3}
+.palette-swatch b{display:block;font-size:14px;font-weight:600;margin-bottom:2px}
+
+/* MISSION */
+.mission{list-style:none;display:grid;gap:0}
+.mission li{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:8px 40px;padding:24px 0;border-top:1px solid var(--border)}
+.mission li:last-child{border-bottom:1px solid var(--border)}
+.mission li p{margin:0;color:var(--text2);font-size:15px;line-height:1.65}
+.tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);background:var(--sun);border:1.5px solid var(--ink);padding:3px 8px;margin-bottom:10px}
+
+/* HYPOTHÈSES */
+.hyp{margin:0;padding-left:20px;color:var(--text2);max-width:76ch;font-size:14px;line-height:1.75}
+.hyp li{margin-bottom:10px}
+
+/* FOOTER */
+footer{background:var(--ink);color:rgba(250,243,227,.5);font:14px/1.6 'Familjen Grotesk',sans-serif;padding:28px clamp(16px,5vw,56px);display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px}
+footer img{height:22px;opacity:.5}
+footer .sep{flex:1}
+footer a{color:rgba(250,243,227,.5);text-decoration:none}
+footer a:hover{color:#faf3e3}
+@media(max-width:600px){.mission li{grid-template-columns:1fr}}
+
+/* ERROR / LOADING */
+.state{text-align:center;padding:80px 24px;opacity:.5}
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="https://www.kobo-bdx.com" class="nav-logo">
+    <img src="/kobobleu.png" alt="Kōbō">
+    <span class="nav-dot"></span>
+  </a>
+  <a href="https://www.kobo-bdx.com/contact" class="nav-cta">Nous contacter →</a>
+</nav>
+
+<div id="page"></div>
+
+<footer>
+  <img src="/koboblanc.png" alt="Kōbō">
+  <span>Offre interactive · document confidentiel</span>
+  <span class="sep"></span>
+  <a href="https://www.kobo-bdx.com">kobo-bdx.com</a>
+</footer>
+
+<script>
+const SUPABASE_URL = 'https://dvbzapmcjmifthjausqd.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_-AV_JzQ5H0n1dRFRZquNtg_G2OYvYLd';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+async function load() {
+  const slug = new URLSearchParams(location.search).get('slug');
+  const page = document.getElementById('page');
+
+  if (!slug) {
+    page.innerHTML = '<p class="state">Aucun slug fourni dans l\'URL.</p>';
+    return;
+  }
+
+  const { data: p, error } = await db.from('proposals').select('*').eq('slug', slug).eq('published', true).single();
+  if (error || !p) {
+    page.innerHTML = `<p class="state">Proposition introuvable ou non publiée.</p>`;
+    return;
+  }
+
+  document.title = `${p.client} — Kōbō`;
+
+  const cards   = Array.isArray(p.cards)      ? p.cards      : [];
+  const palette = Array.isArray(p.palette)    ? p.palette    : [];
+  const mission = Array.isArray(p.mission)    ? p.mission    : [];
+  const hyps    = Array.isArray(p.hypotheses) ? p.hypotheses : [];
+
+  page.innerHTML = `
+    ${p.pdf_url ? `
+    <div class="pdf-banner">
+      <p>📎 Document PDF joint à cette proposition</p>
+      <a href="${esc(p.pdf_url)}" class="pdf-btn" download>Télécharger le PDF</a>
+    </div>` : ''}
+
+    <header class="band">
+      <div class="wrap">
+        <span class="kicker">${esc(p.kicker || '')}</span>
+        <h1>${esc(p.title)}${p.title_em ? ` <em>${esc(p.title_em)}</em>` : ''}</h1>
+        ${p.lede ? `<p class="lede">${esc(p.lede)}</p>` : ''}
+      </div>
+    </header>
+
+    ${cards.length ? `
+    <section class="band">
+      <div class="wrap">
+        <h2 style="margin-bottom:28px">Les <em style="font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;color:rgba(26,22,18,.55)">grandes idées</em></h2>
+        <div class="grid">
+          ${cards.map(c => `
+            <div class="card">
+              <div class="sw">
+                ${(c.colors||[]).map(col=>`<span style="background:${esc(col)}"></span>`).join('')}
+              </div>
+              <h3>${esc(c.title)}</h3>
+              <p>${esc(c.description)}</p>
+            </div>`).join('')}
+        </div>
+      </div>
+    </section>` : ''}
+
+    ${palette.length ? `
+    <section class="band" style="padding-top:0">
+      <div class="wrap">
+        <h2 style="margin-bottom:24px">Palette</h2>
+        <div class="palette">
+          ${palette.map(c => {
+            const bg = c.color || '#888';
+            const light = isLight(bg);
+            return `<div class="palette-swatch" style="background:${esc(bg)};color:${light?'rgba(26,22,18,.85)':'rgba(250,243,227,.9)'}">
+              <b>${esc(c.name||'')}</b>
+              <span>${esc(c.label||c.description||bg)}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </section>` : ''}
+
+    ${mission.length ? `
+    <section class="band">
+      <div class="wrap">
+        <h2 style="margin-bottom:28px">La mission <em style="font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;color:rgba(26,22,18,.55)">proposée</em></h2>
+        <ul class="mission">
+          ${mission.map(m => `
+            <li>
+              <div>
+                <span class="tag">${esc(m.tag||'')}</span>
+                <h3>${esc(m.title)}</h3>
+              </div>
+              <p>${esc(m.description)}</p>
+            </li>`).join('')}
+        </ul>
+      </div>
+    </section>` : ''}
+
+    ${hyps.length ? `
+    <section class="band">
+      <div class="wrap">
+        <h2 style="margin-bottom:20px">Hypothèses <em style="font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;color:rgba(26,22,18,.55)">du rendu</em></h2>
+        <ul class="hyp">
+          ${hyps.map(h=>`<li>${esc(h)}</li>`).join('')}
+        </ul>
+      </div>
+    </section>` : ''}
+  `;
+}
+
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function isLight(hex) {
+  try {
+    const c = hex.replace('#','');
+    const r = parseInt(c.slice(0,2),16), g = parseInt(c.slice(2,4),16), b = parseInt(c.slice(4,6),16);
+    return (r*299 + g*587 + b*114) / 1000 > 128;
+  } catch { return true; }
+}
+
+load();
+</script>
+</body>
+</html>
