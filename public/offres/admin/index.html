@@ -172,6 +172,10 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue);cursor:poin
             <label>Accroche (kicker)</label>
             <input type="text" id="f-kicker" value="Proposition d'aménagement · phase esquisse">
           </div>
+          <div class="field">
+            <label>URL personnalisée <span style="opacity:.4;font-weight:400">(optionnel — pointe vers une page custom au lieu de /offres/p/)</span></label>
+            <input type="url" id="f-custom-url" placeholder="ex: /offres/heloise/">
+          </div>
           <div class="toggle-row">
             <input type="checkbox" id="f-published" checked>
             <label for="f-published">Proposition publiée (visible via le lien)</label>
@@ -223,6 +227,27 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue);cursor:poin
           <button type="button" class="btn-ghost btn-sm" onclick="addHyp()">+ Ajouter une hypothèse</button>
         </div>
 
+        <!-- 3D -->
+        <div class="section">
+          <p class="section-title">Rendu 3D <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:12px">(fichier .glb)</span></p>
+          <div class="pdf-zone" id="glb-zone" onclick="document.getElementById('glb-input').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleGlbDrop(event)">
+            <input type="file" id="glb-input" accept=".glb,.gltf" onchange="uploadGlb(this.files[0])">
+            <p>🧊 Glisser le fichier .glb ici ou cliquer pour choisir</p>
+            <p style="font-size:12px;opacity:.5;margin-top:6px">Fichier .glb / .gltf uniquement</p>
+          </div>
+          <div id="glb-current" hidden class="pdf-current">
+            <span id="glb-name" style="font-size:13px;font-weight:600">model.glb</span>
+            <div style="display:flex;gap:8px">
+              <a id="glb-link" href="#" target="_blank" class="btn-ghost btn-sm" style="text-decoration:none">Voir</a>
+              <button type="button" class="btn-danger btn-sm" onclick="removeGlb()">Supprimer</button>
+            </div>
+          </div>
+          <p style="font-size:12px;opacity:.4;margin-top:10px">Ou coller directement une URL :</p>
+          <div class="field" style="margin-top:8px">
+            <input type="url" id="f-model-url" placeholder="https://…/model.glb" oninput="onModelUrlInput()">
+          </div>
+        </div>
+
         <!-- PDF -->
         <div class="section">
           <p class="section-title">Document PDF</p>
@@ -262,9 +287,11 @@ let cardsData   = [];
 let paletteData = [];
 let missionData = [];
 let hypData     = [];
-let currentId   = null; // null = new
-let currentPdfUrl = '';
-let uploadingPdf  = false;
+let currentId       = null; // null = new
+let currentPdfUrl   = '';
+let currentModelUrl = '';
+let uploadingPdf    = false;
+let uploadingGlb    = false;
 
 // ── AUTH ──────────────────────────────────────────────────────────
 function login() {
@@ -299,7 +326,7 @@ function backToList() { showView('list'); loadList(); }
 async function loadList() {
   showView('list');
   const { data, error } = await db.from('proposals')
-    .select('id,slug,client,published,created_at')
+    .select('id,slug,client,published,created_at,custom_url')
     .order('created_at', { ascending: false });
 
   const el = document.getElementById('proposals-container');
@@ -322,7 +349,7 @@ async function loadList() {
             <td><span class="badge ${p.published ? 'badge-on' : 'badge-off'}">${p.published ? 'Publiée' : 'Brouillon'}</span></td>
             <td style="font-size:13px">${new Date(p.created_at).toLocaleDateString('fr')}</td>
             <td class="td-actions">
-              <a href="/offres/p/?slug=${esc(p.slug)}" target="_blank" class="btn-ghost btn-sm" style="text-decoration:none">Voir</a>
+              <a href="${p.custom_url || '/offres/p/?slug=' + esc(p.slug)}" target="_blank" class="btn-ghost btn-sm" style="text-decoration:none">Voir</a>
               <button class="btn-ghost btn-sm" onclick="copyLink('${esc(p.slug)}')">Copier lien</button>
               <button class="btn-ghost btn-sm" onclick="loadEdit('${p.id}')">Modifier</button>
             </td>
@@ -340,7 +367,7 @@ function copyLink(slug) {
 
 // ── FORM: NEW ─────────────────────────────────────────────────────
 function newProposal() {
-  currentId = null; currentPdfUrl = '';
+  currentId = null; currentPdfUrl = ''; currentModelUrl = '';
   cardsData = []; paletteData = []; missionData = []; hypData = [];
   document.getElementById('form-title').textContent = 'Nouvelle proposition';
   document.getElementById('delete-btn').hidden = true;
@@ -348,6 +375,9 @@ function newProposal() {
   document.getElementById('f-kicker').value = "Proposition d'aménagement · phase esquisse";
   document.getElementById('f-published').checked = true;
   document.getElementById('pdf-current').hidden = true;
+  document.getElementById('glb-current').hidden = true;
+  document.getElementById('f-model-url').value = '';
+  document.getElementById('f-custom-url').value = '';
   renderCards(); renderPalette(); renderMission(); renderHyp();
   showView('form');
 }
@@ -365,13 +395,23 @@ async function loadEdit(id) {
 
   document.getElementById('form-title').textContent = `Modifier — ${p.client}`;
   document.getElementById('delete-btn').hidden = false;
-  document.getElementById('f-client').value     = p.client || '';
-  document.getElementById('f-slug').value       = p.slug || '';
-  document.getElementById('f-kicker').value     = p.kicker || '';
-  document.getElementById('f-title').value      = p.title || '';
-  document.getElementById('f-title-em').value   = p.title_em || '';
-  document.getElementById('f-lede').value       = p.lede || '';
-  document.getElementById('f-published').checked= !!p.published;
+  document.getElementById('f-client').value      = p.client || '';
+  document.getElementById('f-slug').value        = p.slug || '';
+  document.getElementById('f-kicker').value      = p.kicker || '';
+  document.getElementById('f-title').value       = p.title || '';
+  document.getElementById('f-title-em').value    = p.title_em || '';
+  document.getElementById('f-lede').value        = p.lede || '';
+  document.getElementById('f-published').checked = !!p.published;
+  document.getElementById('f-custom-url').value  = p.custom_url || '';
+  document.getElementById('f-model-url').value   = p.model_url || '';
+  currentModelUrl = p.model_url || '';
+  if (currentModelUrl) {
+    document.getElementById('glb-current').hidden = false;
+    document.getElementById('glb-name').textContent = currentModelUrl.split('/').pop();
+    document.getElementById('glb-link').href = currentModelUrl;
+  } else {
+    document.getElementById('glb-current').hidden = true;
+  }
 
   const pdfEl = document.getElementById('pdf-current');
   if (currentPdfUrl) {
@@ -474,6 +514,49 @@ function renderHyp() {
     </div>`).join('');
 }
 
+// ── GLB UPLOAD ────────────────────────────────────────────────────
+function handleGlbDrop(e) {
+  e.preventDefault();
+  document.getElementById('glb-zone').classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) uploadGlb(f);
+}
+
+async function uploadGlb(file) {
+  if (!file) return;
+  uploadingGlb = true;
+  toast('<span class="spinner"></span>Upload 3D en cours…', 'ok', 60000);
+  const slug = document.getElementById('f-slug').value || 'model';
+  const name = `${slug}-${Date.now()}.glb`;
+  const { error } = await db.storage.from('proposal-models').upload(name, file, { upsert: true, contentType: 'model/gltf-binary' });
+  if (error) { toast(error.message, 'err'); uploadingGlb = false; return; }
+  const { data } = db.storage.from('proposal-models').getPublicUrl(name);
+  currentModelUrl = data.publicUrl;
+  document.getElementById('glb-current').hidden = false;
+  document.getElementById('glb-name').textContent = file.name;
+  document.getElementById('glb-link').href = currentModelUrl;
+  document.getElementById('f-model-url').value = currentModelUrl;
+  uploadingGlb = false;
+  toast('Modèle 3D uploadé ✓', 'ok');
+}
+
+function removeGlb() {
+  currentModelUrl = '';
+  document.getElementById('glb-current').hidden = true;
+  document.getElementById('f-model-url').value = '';
+}
+
+function onModelUrlInput() {
+  currentModelUrl = document.getElementById('f-model-url').value.trim();
+  if (currentModelUrl) {
+    document.getElementById('glb-current').hidden = false;
+    document.getElementById('glb-name').textContent = currentModelUrl.split('/').pop();
+    document.getElementById('glb-link').href = currentModelUrl;
+  } else {
+    document.getElementById('glb-current').hidden = true;
+  }
+}
+
 // ── PDF UPLOAD ────────────────────────────────────────────────────
 function handleDrop(e) {
   e.preventDefault();
@@ -523,6 +606,8 @@ async function saveProposal(e) {
     mission:     missionData,
     hypotheses:  hypData,
     pdf_url:     currentPdfUrl || null,
+    model_url:   currentModelUrl || document.getElementById('f-model-url').value.trim() || null,
+    custom_url:  document.getElementById('f-custom-url').value.trim() || null,
     published:   document.getElementById('f-published').checked,
     updated_at:  new Date().toISOString()
   };

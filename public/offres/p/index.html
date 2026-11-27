@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Familjen+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <style>
 :root{
   --blue:#01357b;--blue-deep:#021f4a;--blue-paper:#eef2fa;
@@ -79,6 +80,14 @@ footer a:hover{color:#faf3e3}
 
 /* ERROR / LOADING */
 .state{text-align:center;padding:80px 24px;opacity:.5}
+
+/* 3D STAGE */
+.stage-band{background:var(--ink);position:relative;overflow:hidden}
+.stage-wrap{position:relative;width:100%;aspect-ratio:16/9;max-height:70vh;background:var(--ink)}
+.stage-wrap canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:none}
+.stage-hint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);font:12px/1 'Familjen Grotesk',sans-serif;color:rgba(250,243,227,.4);pointer-events:none;white-space:nowrap;letter-spacing:.06em}
+.stage-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(250,243,227,.4);font:14px 'Familjen Grotesk',sans-serif;transition:opacity .6s}
+.stage-loading.off{opacity:0;pointer-events:none}
 </style>
 </head>
 <body>
@@ -142,6 +151,14 @@ async function load() {
         ${p.lede ? `<p class="lede">${esc(p.lede)}</p>` : ''}
       </div>
     </header>
+
+    ${p.model_url ? `
+    <div class="stage-band">
+      <div class="stage-wrap" id="stage" data-model-url="${esc(p.model_url)}">
+        <div class="stage-loading" id="stage-loading">Chargement du modèle 3D…</div>
+        <div class="stage-hint">🖱 Cliquer-glisser pour tourner · Scroll pour zoomer</div>
+      </div>
+    </div>` : ''}
 
     ${cards.length ? `
     <section class="band">
@@ -220,6 +237,96 @@ function isLight(hex) {
 }
 
 load();
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+async function init3D(modelUrl) {
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+  } catch(e) {
+    document.getElementById('stage-loading').textContent = 'WebGL indisponible sur cet appareil.';
+    return;
+  }
+
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  renderer.shadowMap.enabled = true;
+  stage.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#1a1612');
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.6;
+
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.01, 1000);
+  camera.position.set(0, 1.5, 4);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minDistance = 0.5;
+  controls.maxDistance = 20;
+
+  const hemi = new THREE.HemisphereLight('#fff1e4', '#3a3025', 0.6);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#ffdcb4', 1.8);
+  sun.position.set(5, 8, 7);
+  scene.add(sun);
+
+  const loader = new GLTFLoader();
+  loader.load(modelUrl, (gltf) => {
+    const model = gltf.scene;
+    const box = new THREE.Box3().setFromObject(model);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z);
+    const scale = 2.5 / maxDim;
+    model.scale.setScalar(scale);
+    model.position.sub(center.multiplyScalar(scale));
+    scene.add(model);
+    camera.position.set(0, size.y * scale * 0.5, maxDim * scale * 1.8);
+    controls.target.set(0, 0, 0);
+    controls.update();
+    document.getElementById('stage-loading').classList.add('off');
+    renderer.shadowMap.needsUpdate = true;
+  }, undefined, (err) => {
+    document.getElementById('stage-loading').textContent = 'Impossible de charger le modèle 3D.';
+    console.error(err);
+  });
+
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  new ResizeObserver(resize).observe(stage);
+
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+}
+
+// Wait for page data to render, then check if model_url is in the DOM
+const obs = new MutationObserver(() => {
+  const stage = document.getElementById('stage');
+  if (stage) {
+    obs.disconnect();
+    // model_url is stored in a data attribute set by load()
+    const url = stage.dataset.modelUrl;
+    if (url) init3D(url);
+  }
+});
+obs.observe(document.getElementById('page'), { childList: true });
 </script>
 </body>
 </html>
